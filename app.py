@@ -1,13 +1,13 @@
 import os
-from flask import Flask, render_template, request
+from flask import Flask, render_template
 import mysql.connector
 from dotenv import load_dotenv
 
-# Load environment variables from .env file
 load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv('FLASK_SECRET_KEY', 'default_secret_key')
+
 
 def get_db():
     return mysql.connector.connect(
@@ -17,200 +17,236 @@ def get_db():
         database=os.getenv('DB_NAME', 'library_db')
     )
 
-# F2.1 Search Books (WHERE) - WITH PREPARED STATEMENTS (BONUS)
+
 @app.route('/')
-@app.route('/search', methods=['GET', 'POST'])
-def search_books():
-    books = []
-    conn = get_db()
-    cursor = conn.cursor(dictionary=True)
-    
-    # Fetch categories for dropdown
-    cursor.execute("SELECT category_id, name FROM CATEGORY")
-    categories = cursor.fetchall()
-    
-    if request.method == 'POST':
-        title_kw = request.form.get('title', '')
-        min_price = request.form.get('min_price', 0)
-        max_price = request.form.get('max_price', 9999)
-        category_id = request.form.get('category_id', '')
-
-        # Prepared statement using %s placeholders (Bonus requirement)
-        query = """
-            SELECT b.book_id, b.title, b.price, b.publish_year, c.name AS category_name
-            FROM BOOK b
-            JOIN CATEGORY c ON b.category_id = c.category_id
-            WHERE b.title LIKE %s 
-              AND b.price BETWEEN %s AND %s
-        """
-        params = [f"%{title_kw}%", float(min_price), float(max_price)]
-
-        if category_id:
-            query += " AND b.category_id = %s"
-            params.append(category_id)
-
-        query += " ORDER BY b.price ASC"
-        
-        cursor.execute(query, tuple(params))
-        books = cursor.fetchall()
-
-    cursor.close()
-    conn.close()
-    return render_template('search.html', books=books, categories=categories)
-
-# F2.2 Catalogue (JOIN)
-@app.route('/catalogue')
-def catalogue():
+@app.route('/above-average')
+def above_average():
     conn = get_db()
     cursor = conn.cursor(dictionary=True)
     cursor.execute("""
-        SELECT b.book_id, b.title, b.price, b.publish_year, 
-               a.name AS author_name, p.name AS publisher_name, c.name AS category_name
-        FROM BOOK b
-        JOIN AUTHOR a ON b.author_id = a.author_id
-        JOIN PUBLISHER p ON b.publisher_id = p.publisher_id
-        JOIN CATEGORY c ON b.category_id = c.category_id
-        ORDER BY b.book_id
+        SELECT title, price, (SELECT AVG(price) FROM BOOK) AS avg_library_price
+        FROM book_details
+        WHERE price > (SELECT AVG(price) FROM BOOK)
+        ORDER BY price DESC
     """)
     books = cursor.fetchall()
     cursor.close()
     conn.close()
-    return render_template('catalogue.html', books=books)
+    return render_template('above_average.html', books=books)
 
-# F2.3 Reports (GROUP BY, HAVING)
-@app.route('/reports')
-def reports():
+
+@app.route('/never-borrowed')
+def never_borrowed():
     conn = get_db()
     cursor = conn.cursor(dictionary=True)
 
-    # (a) Category stats
-    cursor.execute("""
-        SELECT c.name AS category_name, COUNT(b.book_id) AS total_books, AVG(b.price) AS average_price
-        FROM CATEGORY c
-        LEFT JOIN BOOK b ON c.category_id = b.category_id
-        GROUP BY c.category_id, c.name
-    """)
-    category_stats = cursor.fetchall()
-
-    # (b) Authors with at least 2 books
-    cursor.execute("""
-        SELECT a.name AS author_name, COUNT(b.book_id) AS book_count
-        FROM AUTHOR a
-        JOIN BOOK b ON a.author_id = b.author_id
-        GROUP BY a.author_id, a.name
-        HAVING COUNT(b.book_id) >= 2
-    """)
-    top_authors = cursor.fetchall()
-
-    # (c) Overall price totals
-    cursor.execute("""
-        SELECT SUM(price) AS total_price, MIN(price) AS min_price, MAX(price) AS max_price
-        FROM BOOK
-    """)
-    library_stats = cursor.fetchone()
-
-    cursor.close()
-    conn.close()
-    return render_template('reports.html', category_stats=category_stats, top_authors=top_authors, library_stats=library_stats)
-
-# F2.4 Loans (JOIN, LEFT JOIN)
-@app.route('/loans')
-def loans():
-    conn = get_db()
-    cursor = conn.cursor(dictionary=True)
-
-    # (a) Unreturned loans
-    cursor.execute("""
-        SELECT l.loan_id, b.title AS book_title, m.name AS member_name, l.loan_date
-        FROM LOAN l
-        JOIN BOOK b ON l.book_id = b.book_id
-        JOIN MEMBER m ON l.member_id = m.member_id
-        WHERE l.return_date IS NULL
-    """)
-    active_loans = cursor.fetchall()
-
-    # (b) Members who never borrowed
-    cursor.execute("""
-        SELECT m.member_id, m.name AS member_name, m.email
-        FROM MEMBER m
-        LEFT JOIN LOAN l ON m.member_id = l.member_id
-        WHERE l.loan_id IS NULL
-    """)
-    no_loan_members = cursor.fetchall()
-
-    # (c) Books never borrowed
     cursor.execute("""
         SELECT b.book_id, b.title
         FROM BOOK b
-        LEFT JOIN LOAN l ON b.book_id = l.book_id
-        WHERE l.loan_id IS NULL
+        WHERE NOT EXISTS (
+            SELECT 1 FROM LOAN l WHERE l.book_id = b.book_id
+        )
     """)
     unborrowed_books = cursor.fetchall()
 
-    cursor.close()
-    conn.close()
-    return render_template('loans.html', active_loans=active_loans, no_loan_members=no_loan_members, unborrowed_books=unborrowed_books)
-
-# F2.5 Most Borrowed (GROUP BY, ORDER BY, LIMIT)
-@app.route('/analytics')
-def analytics():
-    conn = get_db()
-    cursor = conn.cursor(dictionary=True)
-
-    # Top 3 books
     cursor.execute("""
-        SELECT b.title, COUNT(l.loan_id) AS total_loans
-        FROM BOOK b
-        JOIN LOAN l ON b.book_id = l.book_id
-        GROUP BY b.book_id, b.title
-        ORDER BY total_loans DESC
-        LIMIT 3
-    """)
-    top_books = cursor.fetchall()
-
-    # Member with most loans
-    cursor.execute("""
-        SELECT m.name AS member_name, COUNT(l.loan_id) AS total_loans
+        SELECT m.member_id, m.name, m.email
         FROM MEMBER m
-        JOIN LOAN l ON m.member_id = l.member_id
-        GROUP BY m.member_id, m.name
-        ORDER BY total_loans DESC
-        LIMIT 1
+        WHERE NOT EXISTS (
+            SELECT 1 FROM LOAN l WHERE l.member_id = m.member_id
+        )
     """)
-    top_member = cursor.fetchone()
+    inactive_members = cursor.fetchall()
 
     cursor.close()
     conn.close()
-    return render_template('analytics.html', top_books=top_books, top_member=top_member)
+    return render_template(
+        'never_borrowed.html',
+        unborrowed_books=unborrowed_books,
+        inactive_members=inactive_members
+    )
 
-# F2.6 Authors and Books (LEFT JOIN, JOIN)
-@app.route('/authors')
-def authors():
+
+@app.route('/best-of-category')
+def best_of_category():
     conn = get_db()
     cursor = conn.cursor(dictionary=True)
 
-    # (a) Authors book counts (including 0)
     cursor.execute("""
-        SELECT a.name AS author_name, COUNT(b.book_id) AS book_count
-        FROM AUTHOR a
-        LEFT JOIN BOOK b ON a.author_id = b.author_id
-        GROUP BY a.author_id, a.name
+        SELECT category_name, title, price
+        FROM book_details bd1
+        WHERE price = (
+            SELECT MAX(bd2.price)
+            FROM book_details bd2
+            WHERE bd2.category_id = bd1.category_id
+        )
     """)
-    authors_book_count = cursor.fetchall()
+    top_category_books = cursor.fetchall()
 
-    # (b) Same country author and publisher
     cursor.execute("""
-        SELECT b.title, a.name AS author_name, p.name AS publisher_name, a.country
-        FROM BOOK b
-        JOIN AUTHOR a ON b.author_id = a.author_id
-        JOIN PUBLISHER p ON b.publisher_id = p.publisher_id
-        WHERE a.country = p.country
+        SELECT title, category_name, price
+        FROM book_details bd1
+        WHERE price > (
+            SELECT AVG(bd2.price)
+            FROM book_details bd2
+            WHERE bd2.category_id = bd1.category_id
+        )
     """)
-    same_country_books = cursor.fetchall()
+    above_cat_avg_books = cursor.fetchall()
 
     cursor.close()
     conn.close()
-    return render_template('authors.html', authors_book_count=authors_book_count, same_country_books=same_country_books)
+    return render_template(
+        'best_of_category.html',
+        top_category_books=top_category_books,
+        above_cat_avg_books=above_cat_avg_books
+    )
+
+
+@app.route('/active-members')
+def active_members():
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT AVG(loan_count) AS avg_loans_per_member
+        FROM (
+            SELECT m.member_id, COUNT(l.loan_id) AS loan_count
+            FROM MEMBER m
+            LEFT JOIN LOAN l ON m.member_id = l.member_id
+            GROUP BY m.member_id
+        ) AS member_loan_counts
+    """)
+    avg_loans_row = cursor.fetchone()
+
+    cursor.execute("""
+        SELECT m.member_id, m.name, COUNT(l.loan_id) AS total_loans
+        FROM MEMBER m
+        LEFT JOIN LOAN l ON m.member_id = l.member_id
+        GROUP BY m.member_id, m.name
+        HAVING COUNT(l.loan_id) > (
+            SELECT AVG(loan_count)
+            FROM (
+                SELECT COUNT(l2.loan_id) AS loan_count
+                FROM MEMBER m2
+                LEFT JOIN LOAN l2 ON m2.member_id = l2.member_id
+                GROUP BY m2.member_id
+            ) AS sub_counts
+        )
+    """)
+    above_avg_members = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT a.author_id, a.name
+        FROM AUTHOR a
+        WHERE EXISTS (
+            SELECT 1
+            FROM BOOK b
+            JOIN LOAN l ON b.book_id = l.book_id
+            WHERE b.author_id = a.author_id
+        )
+    """)
+    active_authors = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+    return render_template(
+        'active_members.html',
+        avg_loans=avg_loans_row['avg_loans_per_member'] if avg_loans_row else 0,
+        above_avg_members=above_avg_members,
+        active_authors=active_authors
+    )
+
+
+@app.route('/reviews')
+def reviews():
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT
+            b.book_id,
+            b.title,
+            COUNT(r.review_id) AS review_count,
+            COALESCE(AVG(r.rating), 0) AS avg_rating,
+            CASE
+                WHEN COUNT(r.review_id) = 0 THEN 'No review'
+                WHEN AVG(r.rating) >= 4.5 THEN 'Excellent'
+                WHEN AVG(r.rating) >= 3.5 THEN 'Good'
+                ELSE 'Fair'
+            END AS rating_label
+        FROM BOOK b
+        LEFT JOIN REVIEW r ON b.book_id = r.book_id
+        GROUP BY b.book_id, b.title
+    """)
+    book_reviews = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT b.book_id, b.title, AVG(r.rating) AS avg_rating
+        FROM BOOK b
+        JOIN REVIEW r ON b.book_id = r.book_id
+        GROUP BY b.book_id, b.title
+        HAVING AVG(r.rating) > (
+            SELECT AVG(rating) FROM REVIEW
+        )
+    """)
+    above_avg_rated_books = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+    return render_template(
+        'reviews.html',
+        book_reviews=book_reviews,
+        above_avg_rated_books=above_avg_rated_books
+    )
+
+
+@app.route('/countries-and-people')
+def countries_and_people():
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT country FROM AUTHOR WHERE country IS NOT NULL
+        UNION
+        SELECT country FROM PUBLISHER WHERE country IS NOT NULL
+    """)
+    all_countries = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT DISTINCT a.country
+        FROM AUTHOR a
+        WHERE a.country IS NOT NULL
+          AND EXISTS (SELECT 1 FROM PUBLISHER p WHERE p.country = a.country)
+    """)
+    both_countries = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT DISTINCT a.country
+        FROM AUTHOR a
+        WHERE a.country IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM PUBLISHER p WHERE p.country = a.country)
+    """)
+    author_only_countries = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT name, 'Author' AS type FROM AUTHOR
+        UNION ALL
+        SELECT name, 'Member' AS type FROM MEMBER
+        ORDER BY name ASC
+    """)
+    people_list = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+    return render_template(
+        'countries_and_people.html',
+        all_countries=all_countries,
+        both_countries=both_countries,
+        author_only_countries=author_only_countries,
+        people_list=people_list
+    )
+
 
 if __name__ == '__main__':
     app.run(debug=True)

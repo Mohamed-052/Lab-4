@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>F2.4 Active Members</h2>
+<p><strong>Average Loans per Member:</strong> {{ "%.2f"|format(avg_loans or 0) }}</p>
+
+<h3>Members With More Loans Than Average</h3>
+<table>
+    <tr><th>Member ID</th><th>Name</th><th>Total Loans</th></tr>
+    {% for m in above_avg_members %}
+    <tr><td>{{ m.member_id }}</td><td>{{ m.name }}</td><td>{{ m.total_loans }}</td></tr>
+    {% endfor %}
+</table>
+
+<h3>Authors With At Least One Borrowed Book</h3>
+<table>
+    <tr><th>Author ID</th><th>Name</th></tr>
+    {% for a in active_authors %}
+    <tr><td>{{ a.author_id }}</td><td>{{ a.name }}</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}

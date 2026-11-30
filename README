@@ -1,24 +1,102 @@
-# Library Management System (Lab 4 - Part II)
+📚 Library Management System (Lab 5 - Part II)
 
-This repository contains the complete implementation for Part II of Lab 4, featuring a relational MySQL database schema, seed data, standalone analytical queries, and a secure Flask web application interface.
+A full-stack relational database and Flask web application for managing books, authors, publishers, categories, members, loans, and reviews.
 
-## Project Structure
+🗂️ Project Structure
 
-```text
-├── problem2_DDL.sql          # Database schema creation and table definitions
-├── problem2_DML.sql          # Seed data covering minimum rows and edge cases
-├── problem2_Queries.sql      # Standalone SQL queries for features F2.1 through F2.6
-└── website/                  # Flask Web Application
-    ├── app.py                # Flask backend and route handlers
-    ├── .env                  # Local environment configuration variables
-    ├── .env.example          # Public environment configuration template
-    ├── .gitignore            # Git ignore rules for sensitive files
-    ├── requirements.txt      # Python dependencies list
-    └── templates/            # HTML views (Jinja2 templates)
-        ├── base.html         # Base navigation layout
-        ├── search.html       # F2.1 Book search with prepared statements
-        ├── catalogue.html    # F2.2 Full book catalogue (JOIN)
-        ├── reports.html      # F2.3 Library aggregate reports (GROUP BY, HAVING)
-        ├── loans.html        # F2.4 Loans and borrowing audit (JOIN, LEFT JOIN)
-        ├── analytics.html    # F2.5 Most borrowed analytics (ORDER BY, LIMIT)
-        └── authors.html      # F2.6 Authors and publishers (LEFT JOIN, JOIN)
+Website/
+├── .env                      # Local database credentials (Git ignored)
+├── .env.example              # Environment variables template
+├── .gitignore                # Git exclusion rules
+├── app.py                    # Flask application backend & routes
+├── problem2_DDL.SQL          # Database schema (7 tables + book_details view)
+├── problem2_DML.SQL          # Seed data covering edge cases & reviews
+├── problem2_Queries.sql      # Standalone SQL queries for F2.1 – F2.6
+├── README.md                 # Project documentation
+├── requirements.txt          # Python dependencies
+└── templates/                # Jinja2 HTML Views
+    ├── above_average.html    # [F2.1] Books costing above average price
+    ├── active_members.html   # [F2.4] Members with high loan counts & active authors
+    ├── analytics.html        # Analytics view
+    ├── authors.html          # Authors view
+    ├── base.html             # Main layout & navigation header
+    ├── best_of_category.html # [F2.3] Top priced books per category
+    ├── catalogue.html        # Catalogue view
+    ├── countries_and_people.html # [F2.6] Country relationships & people listings
+    ├── loans.html            # Loans audit view
+    ├── never_borrowed.html   # [F2.2] Unborrowed books & inactive members
+    ├── reports.html          # Library statistics view
+    ├── reviews.html          # [F2.5] Book ratings & review metrics
+    └── search.html           # Book search view
+
+
+⚡ Core Pages & Features (F2.1 – F2.6)
+
+Feature Code
+
+Navigation Label
+
+Description
+
+F2.1
+
+Above Average
+
+Shows books priced higher than the library average using scalar subqueries.
+
+F2.2
+
+Never Borrowed
+
+Identifies books that were never checked out and members with zero loan history using NOT EXISTS.
+
+F2.3
+
+Best of Category
+
+Highlights the most expensive book in each category and books above their category average using correlated subqueries.
+
+F2.4
+
+Active Members
+
+Calculates average loans per member using derived tables and filters active borrowing members using HAVING.
+
+F2.5
+
+Reviews
+
+Audits book rating counts, averages, and labels (Excellent, Good, Fair, No review) using LEFT JOIN, COALESCE, and CASE.
+
+F2.6
+
+Countries & People
+
+Analyzes author/publisher country overlap using UNION, EXISTS, NOT EXISTS, and lists all people with UNION ALL.
+
+🛠️ How to Run Locally
+
+Set up the Database:
+Import problem2_DDL.SQL and problem2_DML.SQL into your local MySQL server.
+
+Install Dependencies:
+
+pip install -r requirements.txt
+
+
+Configure Credentials:
+Ensure .env exists with your local MySQL password and connection variables:
+
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=your_password
+DB_NAME=library_db
+
+
+Start Flask App:
+
+python app.py
+
+
+Access Application:
+Open http://127.0.0.1:5000 in your web browser.

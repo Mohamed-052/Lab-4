@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>F2.3 Best of the Category</h2>
+
+<h3>Most Expensive Book per Category</h3>
+<table>
+    <tr><th>Category</th><th>Title</th><th>Price</th></tr>
+    {% for b in top_category_books %}
+    <tr>
+        <td>{{ b.category_name }}</td>
+        <td>{{ b.title }}</td>
+        <td>${{ "%.2f"|format(b.price) }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h3>Books Above Their Own Category Average Price</h3>
+<table>
+    <tr><th>Title</th><th>Category</th><th>Price</th></tr>
+    {% for b in above_cat_avg_books %}
+    <tr>
+        <td>{{ b.title }}</td>
+        <td>{{ b.category_name }}</td>
+        <td>${{ "%.2f"|format(b.price) }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}

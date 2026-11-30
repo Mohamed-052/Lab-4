@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>F2.1 Above the Average</h2>
+<table>
+    <tr><th>Title</th><th>Price</th><th>Library Average Price</th></tr>
+    {% for b in books %}
+    <tr>
+        <td>{{ b.title }}</td>
+        <td>${{ "%.2f"|format(b.price) }}</td>
+        <td>${{ "%.2f"|format(b.avg_library_price) }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}

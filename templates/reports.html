@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% block content %}
-<h2>📊  Library Reports (GROUP BY, HAVING)</h2>
+<h2>📊  Library Reports</h2>
 
-<h3>(a) Category Overview</h3>
+<h3>Category Overview</h3>
 <table>
     <tr><th>Category Name</th><th>Total Books</th><th>Average Price</th></tr>
     {% for c in category_stats %}
@@ -14,7 +14,7 @@
     {% endfor %}
 </table>
 
-<h3>(b) Authors With &ge; 2 Books</h3>
+<h3>Authors With &ge; 2 Books</h3>
 <table>
     <tr><th>Author Name</th><th>Total Books Written</th></tr>
     {% for a in top_authors %}
@@ -25,7 +25,7 @@
     {% endfor %}
 </table>
 
-<h3>(c) Library Financial Summary</h3>
+<h3>Library Financial Summary</h3>
 <p><strong>Total Value:</strong> ${{ "%.2f"|format(library_stats.total_price) }}</p>
 <p><strong>Lowest Book Price:</strong> ${{ "%.2f"|format(library_stats.min_price) }}</p>
 <p><strong>Highest Book Price:</strong> ${{ "%.2f"|format(library_stats.max_price) }}</p>

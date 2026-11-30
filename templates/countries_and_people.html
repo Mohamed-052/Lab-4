@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>F2.6 Countries and People</h2>
+
+<h3>All Author &amp; Publisher Countries</h3>
+<table>
+    <tr><th>Country</th></tr>
+    {% for c in all_countries %}
+    <tr><td>{{ c.country }}</td></tr>
+    {% endfor %}
+</table>
+
+<h3>Countries With Both Author and Publisher</h3>
+<table>
+    <tr><th>Country</th></tr>
+    {% for c in both_countries %}
+    <tr><td>{{ c.country }}</td></tr>
+    {% endfor %}
+</table>
+
+<h3>Countries With Author Only (No Publisher)</h3>
+<table>
+    <tr><th>Country</th></tr>
+    {% for c in author_only_countries %}
+    <tr><td>{{ c.country }}</td></tr>
+    {% endfor %}
+</table>
+
+<h3>Authors and Members</h3>
+<table>
+    <tr><th>Name</th><th>Type</th></tr>
+    {% for p in people_list %}
+    <tr><td>{{ p.name }}</td><td>{{ p.type }}</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}
